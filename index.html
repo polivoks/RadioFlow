@@ -3,16 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>24/7 Radio</title>
+  <title>RadioFlow 24/7</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: var(--tg-theme-bg-color, #121214);
-      --secondary-bg: var(--tg-theme-secondary-bg-color, #1c1c1f);
-      --text: var(--tg-theme-text-color, #f4f4f6);
-      --hint: var(--tg-theme-hint-color, #8e8e93);
-      --accent: var(--tg-theme-button-color, #ff453a);
-      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --bg: #0b0c0e;
+      --surface: #111316;
+      --surface-active: #171a1f;
+      --border: #22262d;
+      --text: #e6e8ec;
+      --muted: #7a818e;
+      --accent: #e6e8ec;
+      --accent-fg: #0b0c0e;
+      --live-dot: #7fa387;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     * {
@@ -23,176 +28,274 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: var(--sans);
       background-color: var(--bg);
       color: var(--text);
-      padding: 20px 16px 32px;
+      padding: 16px 14px 28px;
       display: flex;
       flex-direction: column;
       align-items: center;
       min-height: 100vh;
     }
 
-    .player-card {
+    .frame {
       width: 100%;
       max-width: 420px;
-      background: var(--secondary-bg);
-      border-radius: 20px;
-      padding: 24px 20px;
-      text-align: center;
-      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 4px;
+      overflow: hidden;
     }
 
-    .badge {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 700;
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
       letter-spacing: 0.08em;
+      color: var(--muted);
       text-transform: uppercase;
-      color: var(--accent);
-      margin-bottom: 8px;
+    }
+
+    .signal {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .signal.live .dot {
+      background: var(--live-dot);
+    }
+
+    .signal.live {
+      color: var(--text);
+    }
+
+    .main-panel {
+      padding: 20px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 10px;
     }
 
     .genre-title {
       font-size: 26px;
-      font-weight: 800;
-      line-height: 1.2;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--text);
       margin-bottom: 6px;
     }
 
     .station-name {
-      font-size: 14px;
-      color: var(--hint);
-      margin-bottom: 24px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 22px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
     }
 
     .play-btn {
-      width: 84px;
-      height: 84px;
-      border-radius: 50%;
-      border: none;
+      min-width: 104px;
+      height: 42px;
+      border: 1px solid var(--accent);
       background: var(--accent);
-      color: var(--accent-text);
-      font-size: 15px;
+      color: var(--accent-fg);
+      border-radius: 3px;
+      font-family: var(--mono);
+      font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.12s ease;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+    }
+
+    .play-btn.playing {
+      background: transparent;
+      color: var(--text);
+      border-color: var(--border);
     }
 
     .play-btn:active {
-      transform: scale(0.94);
+      opacity: 0.75;
     }
 
-    .status-text {
-      margin-top: 14px;
-      font-size: 13px;
-      color: var(--hint);
-      min-height: 18px;
-      line-height: 1.4;
+    .status-box {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 3px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
     }
 
-    .schedule {
-      width: 100%;
-      max-width: 420px;
-      background: var(--secondary-bg);
-      border-radius: 16px;
-      padding: 14px 16px;
-    }
-
-    .section-header {
-      font-size: 12px;
-      font-weight: 700;
+    .schedule-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--hint);
-      margin-bottom: 10px;
+      color: var(--muted);
     }
 
     .day-row {
-      display: flex;
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: 28px 1fr auto;
       align-items: center;
-      padding: 11px 10px;
-      border-radius: 10px;
-      font-size: 14px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
       cursor: pointer;
+      border-left: 2px solid transparent;
+      transition: background 0.12s ease;
+    }
+
+    .day-row:last-child {
+      border-bottom: none;
     }
 
     .day-row:active {
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--surface-active);
     }
 
     .day-row.active {
-      background: rgba(255, 255, 255, 0.06);
-      font-weight: 700;
-      color: var(--accent);
+      background: var(--surface-active);
+      border-left-color: var(--text);
+    }
+
+    .day-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
     }
 
     .day-name {
-      opacity: 0.9;
+      color: var(--muted);
+    }
+
+    .day-row.active .day-name {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .day-genre {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .day-row.active .day-genre {
+      color: var(--text);
     }
   </style>
 </head>
 <body>
 
-  <div class="player-card">
-    <div class="badge" id="todayBadge">СЕГОДНЯ В ЭФИРЕ</div>
-    <div class="genre-title" id="genreTitle">Загрузка...</div>
-    <div class="station-name" id="stationName"></div>
+  <div class="frame">
+    <div class="topbar">
+      <span>RADIOFLOW // 24-7</span>
+      <span class="signal" id="signalBadge">
+        <span class="dot"></span>
+        <span id="signalText">STANDBY</span>
+      </span>
+    </div>
 
-    <button class="play-btn" id="playBtn">PLAY</button>
-    <div class="status-text" id="statusText">Нажмите Play для запуска потока</div>
-  </div>
+    <div class="main-panel">
+      <div class="meta-row">
+        <span id="todayBadge">ЗАГРУЗКА</span>
+        <span id="channelCode">CH-01</span>
+      </div>
+      <div class="genre-title" id="genreTitle">—</div>
+      <div class="station-name" id="stationName">Поток 1</div>
 
-  <div class="schedule">
-    <div class="section-header">Расписание эфира</div>
+      <div class="controls">
+        <button class="play-btn" id="playBtn">PLAY</button>
+        <div class="status-box" id="statusText">Ожидание запуска</div>
+      </div>
+    </div>
+
+    <div class="schedule-header">Сетка вещания</div>
     <div id="scheduleList"></div>
   </div>
 
   <script>
     const SCHEDULE = {
       1: {
+        code: "CH-01",
         day: "Понедельник",
         genre: "Techno",
         station: "Поток 1",
         url: "https://streams.rautemusik.fm/techno/mp3-192/?ref=radiobrowser"
       },
       2: {
+        code: "CH-02",
         day: "Вторник",
         genre: "Industrial",
         station: "Поток 2",
         url: "https://0n-gothic.radionetz.de/0n-gothic.mp3"
       },
       3: {
+        code: "CH-03",
         day: "Среда",
         genre: "Experimental",
         station: "Поток 3",
         url: "https://radio.mdkband.com/stream.mp3"
       },
       4: {
+        code: "CH-04",
         day: "Четверг",
         genre: "Metal",
         station: "Поток 4",
         url: "https://srv8.ipstm.net:32224/stream"
       },
       5: {
+        code: "CH-05",
         day: "Пятница",
         genre: "DNB",
         station: "Поток 5",
         url: "https://stream.technolovers.fm/drummnbass?ref=radiobrowser"
       },
       6: {
+        code: "CH-06",
         day: "Суббота",
         genre: "Jazz",
         station: "Поток 6",
         url: "https://mpc1.mediacp.eu:8356/stream"
       },
       0: {
+        code: "CH-07",
         day: "Воскресенье",
         genre: "Ambient",
         station: "Поток 7",
@@ -204,6 +307,8 @@
     if (tg) {
       tg.ready();
       tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor("#0b0c0e");
+      if (tg.setBackgroundColor) tg.setBackgroundColor("#0b0c0e");
     }
 
     const DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -213,29 +318,49 @@
     const genreTitle = document.getElementById("genreTitle");
     const stationName = document.getElementById("stationName");
     const todayBadge = document.getElementById("todayBadge");
+    const channelCode = document.getElementById("channelCode");
     const playBtn = document.getElementById("playBtn");
     const statusText = document.getElementById("statusText");
     const scheduleList = document.getElementById("scheduleList");
+    const signalBadge = document.getElementById("signalBadge");
+    const signalText = document.getElementById("signalText");
 
     const audio = new Audio();
     audio.preload = "none";
     let isPlaying = false;
 
+    function setLiveState(live) {
+      if (live) {
+        signalBadge.classList.add("live");
+        signalText.textContent = "LIVE";
+        playBtn.classList.add("playing");
+        playBtn.textContent = "STOP";
+      } else {
+        signalBadge.classList.remove("live");
+        signalText.textContent = "STANDBY";
+        playBtn.classList.remove("playing");
+        playBtn.textContent = "PLAY";
+      }
+    }
+
     function renderUI() {
       const current = SCHEDULE[activeDayIndex];
-      const suffix = activeDayIndex === todayIndex ? " • Сегодня" : "";
+      const suffix = activeDayIndex === todayIndex ? " / СЕГОДНЯ" : "";
       todayBadge.textContent = `${current.day}${suffix}`;
+      channelCode.textContent = current.code;
       genreTitle.textContent = current.genre;
       stationName.textContent = current.station;
 
       scheduleList.innerHTML = "";
-      DISPLAY_ORDER.forEach((dayNum) => {
+      DISPLAY_ORDER.forEach((dayNum, idx) => {
         const item = SCHEDULE[dayNum];
         const row = document.createElement("div");
         row.className = "day-row" + (dayNum === activeDayIndex ? " active" : "");
+        const num = String(idx + 1).padStart(2, "0");
         row.innerHTML = `
+          <span class="day-num">${num}</span>
           <span class="day-name">${item.day}</span>
-          <span>${item.genre}</span>
+          <span class="day-genre">${item.genre}</span>
         `;
         row.addEventListener("click", () => {
           tg?.HapticFeedback?.selectionChanged();
@@ -253,7 +378,7 @@
         navigator.mediaSession.metadata = new MediaMetadata({
           title: current.genre,
           artist: current.station,
-          album: "24/7 Channel Radio"
+          album: "RadioFlow 24/7"
         });
         navigator.mediaSession.setActionHandler("play", startStream);
         navigator.mediaSession.setActionHandler("pause", stopStream);
@@ -264,8 +389,8 @@
     function startStream() {
       const current = SCHEDULE[activeDayIndex];
       if (!current.url.startsWith("https://")) {
-        statusText.textContent = "Ошибка: нужна ссылка с https://";
-        playBtn.textContent = "PLAY";
+        statusText.textContent = "Ошибка протокола: требуется https://";
+        setLiveState(false);
         isPlaying = false;
         return;
       }
@@ -280,14 +405,14 @@
       audio.play()
         .then(() => {
           isPlaying = true;
-          playBtn.textContent = "STOP";
-          statusText.textContent = "Эфир идёт";
+          setLiveState(true);
+          statusText.textContent = "Трансляция активна";
           updateMediaSession();
         })
         .catch(() => {
           isPlaying = false;
-          playBtn.textContent = "PLAY";
-          statusText.textContent = "Поток временно недоступен. Попробуйте ещё раз";
+          setLiveState(false);
+          statusText.textContent = "Поток недоступен. Повторите попытку";
         });
     }
 
@@ -296,12 +421,12 @@
       audio.src = "";
       audio.load();
       isPlaying = false;
-      playBtn.textContent = "PLAY";
-      statusText.textContent = "Остановлено";
+      setLiveState(false);
+      statusText.textContent = "Эфир остановлен";
     }
 
     playBtn.addEventListener("click", () => {
-      tg?.HapticFeedback?.impactOccurred("medium");
+      tg?.HapticFeedback?.impactOccurred("light");
       if (isPlaying) {
         stopStream();
       } else {
@@ -310,11 +435,11 @@
     });
 
     audio.addEventListener("waiting", () => {
-      if (isPlaying) statusText.textContent = "Буферизация...";
+      if (isPlaying) statusText.textContent = "Буферизация потока...";
     });
 
     audio.addEventListener("playing", () => {
-      statusText.textContent = "Эфир идёт";
+      statusText.textContent = "Трансляция активна";
     });
 
     renderUI();
