@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>24/7 Radio</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #121214);
+      --secondary-bg: var(--tg-theme-secondary-bg-color, #1c1c1f);
+      --text: var(--tg-theme-text-color, #f4f4f6);
+      --hint: var(--tg-theme-hint-color, #8e8e93);
+      --accent: var(--tg-theme-button-color, #ff453a);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 20px 16px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .player-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--secondary-bg);
+      border-radius: 20px;
+      padding: 24px 20px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .genre-title {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+
+    .station-name {
+      font-size: 14px;
+      color: var(--hint);
+      margin-bottom: 24px;
+    }
+
+    .play-btn {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .play-btn:active {
+      transform: scale(0.94);
+    }
+
+    .status-text {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--hint);
+      min-height: 18px;
+    }
+
+    .schedule {
+      width: 100%;
+      max-width: 420px;
+      background: var(--secondary-bg);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+
+    .schedule-header {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--hint);
+      margin-bottom: 10px;
+    }
+
+    .day-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 8px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+
+    .day-row.active {
+      background: rgba(255, 255, 255, 0.06);
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .day-name {
+      opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="player-card">
+    <div class="badge" id="todayBadge">СЕГОДНЯ В ЭФИРЕ</div>
+    <div class="genre-title" id="genreTitle">Загрузка...</div>
+    <div class="station-name" id="stationName"></div>
+
+    <button class="play-btn" id="playBtn">PLAY</button>
+    <div class="status-text" id="statusText">Нажмите Play для запуска потока</div>
+  </div>
+
+  <div class="schedule">
+    <div class="schedule-header">Расписание эфира</div>
+    <div id="scheduleList"></div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    // Расписание по дням недели (0 = Воскресенье, 1 = Понедельник ... 6 = Суббота)
+    // ВАЖНО: ссылки на потоки должны начинаться строго с https://
+    const SCHEDULE = {
+      1: {
+        day: "Понедельник",
+        genre: "Techno / IDM",
+        station: "SomaFM — Cliqhop",
+        url: "https://ice2.somafm.com/cliqhop-128-mp3"
+      },
+      2: {
+        day: "Вторник",
+        genre: "Industrial / Dark",
+        station: "SomaFM — Dark Zone",
+        url: "https://ice2.somafm.com/darkzone-128-mp3"
+      },
+      3: {
+        day: "Среда",
+        genre: "Noise / Drone",
+        station: "SomaFM — Drone Zone",
+        url: "https://ice2.somafm.com/dronezone-128-mp3"
+      },
+      4: {
+        day: "Четверг",
+        genre: "Cyberpunk / EBM",
+        station: "SomaFM — DEF CON",
+        url: "https://ice2.somafm.com/defcon-128-mp3"
+      },
+      5: {
+        day: "Пятница",
+        genre: "Breakbeat / House",
+        station: "SomaFM — Beat Blender",
+        url: "https://ice2.somafm.com/beatblender-128-mp3"
+      },
+      6: {
+        day: "Суббота",
+        genre: "Space Ambient",
+        station: "SomaFM — Space Station",
+        url: "https://ice2.somafm.com/spacestation-128-mp3"
+      },
+      0: {
+        day: "Воскресенье",
+        genre: "Experimental / Dub",
+        station: "SomaFM — Dub Step Beyond",
+        url: "https://ice2.somafm.com/dubstep-128-mp3"
+      }
+    };
+
+    const DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+    const todayIndex = new Date().getDay();
+    const currentStream = SCHEDULE[todayIndex];
+
+    const genreTitle = document.getElementById("genreTitle");
+    const stationName = document.getElementById("stationName");
+    const todayBadge = document.getElementById("todayBadge");
+    const playBtn = document.getElementById("playBtn");
+    const statusText = document.getElementById("statusText");
+    const scheduleList = document.getElementById("scheduleList");
+
+    // Заполняем шапку текущего дня
+    todayBadge.textContent = `${currentStream.day} • В эфире`;
+    genreTitle.textContent = currentStream.genre;
+    stationName.textContent = currentStream.station;
+
+    // Отрисовываем сетку на всю неделю
+    DISPLAY_ORDER.forEach((dayNum) => {
+      const item = SCHEDULE[dayNum];
+      const row = document.createElement("div");
+      row.className = "day-row" + (dayNum === todayIndex ? " active" : "");
+      row.innerHTML = `
+        <span class="day-name">${item.day}</span>
+        <span>${item.genre}</span>
+      `;
+      scheduleList.appendChild(row);
+    });
+
+    // Настройка аудиоплеера
+    const audio = new Audio();
+    audio.preload = "none";
+    let isPlaying = false;
+
+    function updateMediaSession() {
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: currentStream.genre,
+          artist: currentStream.station,
+          album: "24/7 Channel Radio"
+        });
+        navigator.mediaSession.setActionHandler("play", startStream);
+        navigator.mediaSession.setActionHandler("pause", stopStream);
+        navigator.mediaSession.setActionHandler("stop", stopStream);
+      }
+    }
+
+    function startStream() {
+      statusText.textContent = "Подключение к потоку...";
+      playBtn.textContent = "...";
+      // При каждом запуске подтягиваем свежий край прямого эфира
+      audio.src = currentStream.url;
+      audio.play()
+        .then(() => {
+          isPlaying = true;
+          playBtn.textContent = "STOP";
+          statusText.textContent = "Эфир идёт";
+          updateMediaSession();
+        })
+        .catch(() => {
+          isPlaying = false;
+          playBtn.textContent = "PLAY";
+          statusText.textContent = "Ошибка потока. Нажмите ещё раз";
+        });
+    }
+
+    function stopStream() {
+      audio.pause();
+      // Сбрасываем src, чтобы телефон не качал трафик в фоне на паузе
+      audio.src = "";
+      audio.load();
+      isPlaying = false;
+      playBtn.textContent = "PLAY";
+      statusText.textContent = "Остановлено";
+    }
+
+    playBtn.addEventListener("click", () => {
+      tg?.HapticFeedback?.impactOccurred("medium");
+      if (isPlaying) {
+        stopStream();
+      } else {
+        startStream();
+      }
+    });
+
+    audio.addEventListener("waiting", () => {
+      if (isPlaying) statusText.textContent = "Буферизация...";
+    });
+
+    audio.addEventListener("playing", () => {
+      statusText.textContent = "Эфир идёт";
+    });
+  </script>
+</body>
+</html>
