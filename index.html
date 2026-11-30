@@ -116,9 +116,15 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 8px;
+      padding: 11px 10px;
       border-radius: 10px;
       font-size: 14px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .day-row:active {
+      background: rgba(255, 255, 255, 0.08);
     }
 
     .day-row.active {
@@ -128,7 +134,7 @@
     }
 
     .day-name {
-      opacity: 0.85;
+      opacity: 0.9;
     }
   </style>
 </head>
@@ -144,7 +150,7 @@
   </div>
 
   <div class="schedule">
-    <div class="schedule-header">Расписание эфира</div>
+    <div class="schedule-header">Расписание эфира (можно нажать для выбора)</div>
     <div id="scheduleList"></div>
   </div>
 
@@ -155,83 +161,55 @@
       tg.expand();
     }
 
-    // В urls можно указывать несколько резервных потоков (строго https://)
+    // Вставляйте сюда проверенные прямые ссылки, начинающиеся строго с https://
     const SCHEDULE = {
       1: {
         day: "Понедельник",
         genre: "Techno / IDM",
         station: "SomaFM — Cliqhop",
-        urls: [
-          "https://ice1.somafm.com/cliqhop-128-mp3",
-          "https://ice4.somafm.com/cliqhop-128-mp3",
-          "https://ice6.somafm.com/cliqhop-128-mp3"
-        ]
+        url: "https://ice1.somafm.com/cliqhop-128-mp3"
       },
       2: {
         day: "Вторник",
         genre: "Industrial / Dark",
         station: "SomaFM — Dark Zone",
-        urls: [
-          "https://ice1.somafm.com/darkzone-128-mp3",
-          "https://ice4.somafm.com/darkzone-128-mp3",
-          "https://ice6.somafm.com/darkzone-128-mp3"
-        ]
+        url: "https://ice1.somafm.com/darkzone-128-mp3"
       },
       3: {
         day: "Среда",
         genre: "Noise / Drone",
         station: "SomaFM — Drone Zone",
-        urls: [
-          "https://ice1.somafm.com/dronezone-128-mp3",
-          "https://ice4.somafm.com/dronezone-128-mp3",
-          "https://ice6.somafm.com/dronezone-128-mp3"
-        ]
+        url: "https://ice1.somafm.com/dronezone-128-mp3"
       },
       4: {
         day: "Четверг",
         genre: "Cyberpunk / EBM",
         station: "SomaFM — DEF CON",
-        urls: [
-          "https://ice1.somafm.com/defcon-128-mp3",
-          "https://ice4.somafm.com/defcon-128-mp3",
-          "https://ice6.somafm.com/defcon-128-mp3"
-        ]
+        url: "https://ice1.somafm.com/defcon-128-mp3"
       },
       5: {
         day: "Пятница",
         genre: "Breakbeat / House",
         station: "SomaFM — Beat Blender",
-        urls: [
-          "https://ice1.somafm.com/beatblender-128-mp3",
-          "https://ice4.somafm.com/beatblender-128-mp3",
-          "https://ice6.somafm.com/beatblender-128-mp3"
-        ]
+        url: "https://ice1.somafm.com/beatblender-128-mp3"
       },
       6: {
         day: "Суббота",
         genre: "Space Ambient",
         station: "SomaFM — Space Station",
-        urls: [
-          "https://ice1.somafm.com/spacestation-128-mp3",
-          "https://ice4.somafm.com/spacestation-128-mp3",
-          "https://ice6.somafm.com/spacestation-128-mp3"
-        ]
+        url: "https://ice1.somafm.com/spacestation-128-mp3"
       },
       0: {
         day: "Воскресенье",
         genre: "Experimental / Dub",
         station: "SomaFM — Dub Step Beyond",
-        urls: [
-          "https://ice1.somafm.com/dubstep-128-mp3",
-          "https://ice4.somafm.com/dubstep-128-mp3",
-          "https://ice6.somafm.com/dubstep-128-mp3"
-        ]
+        url: "https://ice1.somafm.com/dubstep-128-mp3"
       }
     };
 
     const DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
     const todayIndex = new Date().getDay();
-    const currentStream = SCHEDULE[todayIndex];
+    let activeDayIndex = todayIndex;
 
     const genreTitle = document.getElementById("genreTitle");
     const stationName = document.getElementById("stationName");
@@ -240,27 +218,38 @@
     const statusText = document.getElementById("statusText");
     const scheduleList = document.getElementById("scheduleList");
 
-    todayBadge.textContent = `${currentStream.day} • В эфире`;
-    genreTitle.textContent = currentStream.genre;
-    stationName.textContent = currentStream.station;
-
-    DISPLAY_ORDER.forEach((dayNum) => {
-      const item = SCHEDULE[dayNum];
-      const row = document.createElement("div");
-      row.className = "day-row" + (dayNum === todayIndex ? " active" : "");
-      row.innerHTML = `
-        <span class="day-name">${item.day}</span>
-        <span>${item.genre}</span>
-      `;
-      scheduleList.appendChild(row);
-    });
-
     const audio = new Audio();
     audio.preload = "none";
     let isPlaying = false;
-    let playAttemptId = 0;
+
+    function renderUI() {
+      const currentStream = SCHEDULE[activeDayIndex];
+      const suffix = activeDayIndex === todayIndex ? " • Сегодня" : "";
+      todayBadge.textContent = `${currentStream.day}${suffix}`;
+      genreTitle.textContent = currentStream.genre;
+      stationName.textContent = currentStream.station;
+
+      scheduleList.innerHTML = "";
+      DISPLAY_ORDER.forEach((dayNum) => {
+        const item = SCHEDULE[dayNum];
+        const row = document.createElement("div");
+        row.className = "day-row" + (dayNum === activeDayIndex ? " active" : "");
+        row.innerHTML = `
+          <span class="day-name">${item.day}</span>
+          <span>${item.genre}</span>
+        `;
+        row.addEventListener("click", () => {
+          tg?.HapticFeedback?.selectionChanged();
+          activeDayIndex = dayNum;
+          renderUI();
+          startStream();
+        });
+        scheduleList.appendChild(row);
+      });
+    }
 
     function updateMediaSession() {
+      const currentStream = SCHEDULE[activeDayIndex];
       if ("mediaSession" in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: currentStream.genre,
@@ -273,48 +262,35 @@
       }
     }
 
-    function tryStream(urls, idx, attemptId) {
-      if (attemptId !== playAttemptId || !isPlaying) return;
+    function startStream() {
+      const currentStream = SCHEDULE[activeDayIndex];
+      statusText.textContent = "Подключение к потоку...";
+      playBtn.textContent = "...";
 
-      if (idx >= urls.length) {
-        isPlaying = false;
-        playBtn.textContent = "PLAY";
-        const code = audio.error ? ` (код ${audio.error.code})` : "";
-        statusText.textContent = `Сервер недоступен${code}. Проверьте сеть/VPN или замените ссылку`;
-        return;
-      }
+      audio.pause();
+      audio.src = currentStream.url;
+      audio.load();
 
-      statusText.textContent = idx === 0
-        ? "Подключение к потоку..."
-        : `Резервный сервер (${idx + 1}/${urls.length})...`;
-
-      audio.src = urls[idx];
       audio.play()
         .then(() => {
-          if (attemptId !== playAttemptId || !isPlaying) return;
+          isPlaying = true;
           playBtn.textContent = "STOP";
           statusText.textContent = "Эфир идёт";
           updateMediaSession();
         })
         .catch(() => {
-          if (attemptId !== playAttemptId || !isPlaying) return;
-          tryStream(urls, idx + 1, attemptId);
+          isPlaying = false;
+          playBtn.textContent = "PLAY";
+          const code = audio.error ? ` (код ${audio.error.code})` : "";
+          statusText.textContent = `Поток недоступен${code}. Замените ссылку на другую`;
         });
     }
 
-    function startStream() {
-      isPlaying = true;
-      playAttemptId++;
-      playBtn.textContent = "...";
-      tryStream(currentStream.urls, 0, playAttemptId);
-    }
-
     function stopStream() {
-      playAttemptId++;
-      isPlaying = false;
       audio.pause();
       audio.src = "";
       audio.load();
+      isPlaying = false;
       playBtn.textContent = "PLAY";
       statusText.textContent = "Остановлено";
     }
@@ -335,6 +311,8 @@
     audio.addEventListener("playing", () => {
       statusText.textContent = "Эфир идёт";
     });
+
+    renderUI();
   </script>
 </body>
 </html>
