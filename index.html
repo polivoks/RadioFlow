@@ -63,7 +63,7 @@
     .signal {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
     }
 
     .dot {
@@ -71,10 +71,23 @@
       height: 6px;
       border-radius: 50%;
       background: var(--muted);
+      transition: background-color 0.3s ease;
+    }
+
+    @keyframes led-pulse {
+      0%, 100% {
+        opacity: 1;
+        box-shadow: 0 0 6px rgba(127, 163, 135, 0.55);
+      }
+      50% {
+        opacity: 0.25;
+        box-shadow: 0 0 0 rgba(127, 163, 135, 0);
+      }
     }
 
     .signal.live .dot {
       background: var(--live-dot);
+      animation: led-pulse 3.4s ease-in-out infinite;
     }
 
     .signal.live {
@@ -116,13 +129,13 @@
 
     .controls {
       display: flex;
-      align-items: stretch;
-      gap: 10px;
+      align-items: center;
+      gap: 14px;
     }
 
     .play-btn {
-      min-width: 104px;
-      height: 42px;
+      min-width: 112px;
+      height: 40px;
       border: 1px solid var(--accent);
       background: var(--accent);
       color: var(--accent-fg);
@@ -133,6 +146,7 @@
       letter-spacing: 0.1em;
       text-transform: uppercase;
       cursor: pointer;
+      flex-shrink: 0;
       transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
     }
 
@@ -146,16 +160,10 @@
       opacity: 0.75;
     }
 
-    .status-box {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      padding: 0 12px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      border-radius: 3px;
+    .status-readout {
       font-family: var(--mono);
       font-size: 11px;
+      letter-spacing: 0.03em;
       color: var(--muted);
       line-height: 1.35;
     }
@@ -242,7 +250,7 @@
 
       <div class="controls">
         <button class="play-btn" id="playBtn">PLAY</button>
-        <div class="status-box" id="statusText">Ожидание запуска</div>
+        <div class="status-readout" id="statusText">Ожидание запуска</div>
       </div>
     </div>
 
