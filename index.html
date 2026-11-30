@@ -96,13 +96,12 @@
       line-height: 1.4;
     }
 
-    .schedule, .tester-card {
+    .schedule {
       width: 100%;
       max-width: 420px;
       background: var(--secondary-bg);
       border-radius: 16px;
       padding: 14px 16px;
-      margin-bottom: 16px;
     }
 
     .section-header {
@@ -137,35 +136,6 @@
     .day-name {
       opacity: 0.9;
     }
-
-    .tester-row {
-      display: flex;
-      gap: 8px;
-    }
-
-    .tester-input {
-      flex: 1;
-      min-width: 0;
-      background: var(--bg);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 10px;
-      padding: 10px 12px;
-      color: var(--text);
-      font-size: 13px;
-      outline: none;
-    }
-
-    .tester-btn {
-      background: var(--accent);
-      color: var(--accent-text);
-      border: none;
-      border-radius: 10px;
-      padding: 0 16px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-    }
   </style>
 </head>
 <body>
@@ -184,71 +154,66 @@
     <div id="scheduleList"></div>
   </div>
 
-  <div class="tester-card">
-    <div class="section-header">Тест своей ссылки (строго https://)</div>
-    <div class="tester-row">
-      <input class="tester-input" id="testUrlInput" type="url" placeholder="https://..." />
-      <button class="tester-btn" id="testPlayBtn">Тест</button>
-    </div>
-  </div>
-
   <script>
+    // =====================================================================
+    // НАСТРОЙКИ РАСПИСАНИЯ (МЕНЯТЬ ТОЛЬКО ЗДЕСЬ)
+    // Замени ВСТАВЬ_СЮДА_HTTPS_ССЫЛКУ на рабочие ссылки (строго с https://)
+    // =====================================================================
+    const SCHEDULE = {
+      1: {
+        day: "Понедельник",
+        genre: "Techno",
+        station: "Поток 1",
+        url: "ВСТАВЬ_СЮДА_HTTPS_ССЫЛКУ"
+      },
+      2: {
+        day: "Вторник",
+        genre: "Industrial",
+        station: "Поток 2",
+        url: "ВСТАВЬ_СЮДА_HTTPS_ССЫЛКУ"
+      },
+      3: {
+        day: "Среда",
+        genre: "Noise",
+        station: "Поток 3",
+        url: "ВСТАВЬ_СЮДА_HTTPS_ССЫЛКУ"
+      },
+      4: {
+        day: "Четверг",
+        genre: "EBM / Dark",
+        station: "Поток 4",
+        url: "ВСТАВЬ_СЮДА_HTTPS_ССЫЛКУ"
+      },
+      5: {
+        day: "Пятница",
+        genre: "Breakbeat",
+        station: "Поток 5",
+        url: "ВСТАВЬ_СЮДА_HTTPS_ССЫЛКУ"
+      },
+      6: {
+        day: "Суббота",
+        genre: "Ambient",
+        station: "Поток 6",
+        url: "ВСТАВЬ_СЮДА_HTTPS_ССЫЛКУ"
+      },
+      0: {
+        day: "Воскресенье",
+        genre: "Experimental",
+        station: "Поток 7",
+        url: "ВСТАВЬ_СЮДА_HTTPS_ССЫЛКУ"
+      }
+    };
+    // =====================================================================
+
     const tg = window.Telegram?.WebApp;
     if (tg) {
       tg.ready();
       tg.expand();
     }
 
-    // Замените url на проверенные ссылки, начинающиеся строго с https://
-    const SCHEDULE = {
-      1: {
-        day: "Понедельник",
-        genre: "Techno / IDM",
-        station: "SomaFM — Cliqhop",
-        url: "https://ice1.somafm.com/cliqhop-128-mp3"
-      },
-      2: {
-        day: "Вторник",
-        genre: "Industrial / Dark",
-        station: "SomaFM — Dark Zone",
-        url: "https://ice1.somafm.com/darkzone-128-mp3"
-      },
-      3: {
-        day: "Среда",
-        genre: "Noise / Drone",
-        station: "SomaFM — Drone Zone",
-        url: "https://ice1.somafm.com/dronezone-128-mp3"
-      },
-      4: {
-        day: "Четверг",
-        genre: "Cyberpunk / EBM",
-        station: "SomaFM — DEF CON",
-        url: "https://ice1.somafm.com/defcon-128-mp3"
-      },
-      5: {
-        day: "Пятница",
-        genre: "Breakbeat / House",
-        station: "SomaFM — Beat Blender",
-        url: "https://ice1.somafm.com/beatblender-128-mp3"
-      },
-      6: {
-        day: "Суббота",
-        genre: "Space Ambient",
-        station: "SomaFM — Space Station",
-        url: "https://ice1.somafm.com/spacestation-128-mp3"
-      },
-      0: {
-        day: "Воскресенье",
-        genre: "Experimental / Dub",
-        station: "SomaFM — Dub Step Beyond",
-        url: "https://ice1.somafm.com/dubstep-128-mp3"
-      }
-    };
-
     const DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
     const todayIndex = new Date().getDay();
     let activeDayIndex = todayIndex;
-    let customTestUrl = "";
 
     const genreTitle = document.getElementById("genreTitle");
     const stationName = document.getElementById("stationName");
@@ -256,50 +221,29 @@
     const playBtn = document.getElementById("playBtn");
     const statusText = document.getElementById("statusText");
     const scheduleList = document.getElementById("scheduleList");
-    const testUrlInput = document.getElementById("testUrlInput");
-    const testPlayBtn = document.getElementById("testPlayBtn");
 
     const audio = new Audio();
     audio.preload = "none";
     let isPlaying = false;
 
-    function getActiveStream() {
-      if (customTestUrl) {
-        return {
-          day: "Тестовый эфир",
-          genre: "Проверка потока",
-          station: customTestUrl,
-          url: customTestUrl
-        };
-      }
-      return SCHEDULE[activeDayIndex];
-    }
-
     function renderUI() {
-      const current = getActiveStream();
-      if (customTestUrl) {
-        todayBadge.textContent = "ТЕСТОВЫЙ ПОТОК";
-        genreTitle.textContent = current.genre;
-        stationName.textContent = current.url;
-      } else {
-        const suffix = activeDayIndex === todayIndex ? " • Сегодня" : "";
-        todayBadge.textContent = `${current.day}${suffix}`;
-        genreTitle.textContent = current.genre;
-        stationName.textContent = current.station;
-      }
+      const current = SCHEDULE[activeDayIndex];
+      const suffix = activeDayIndex === todayIndex ? " • Сегодня" : "";
+      todayBadge.textContent = `${current.day}${suffix}`;
+      genreTitle.textContent = current.genre;
+      stationName.textContent = current.station;
 
       scheduleList.innerHTML = "";
       DISPLAY_ORDER.forEach((dayNum) => {
         const item = SCHEDULE[dayNum];
         const row = document.createElement("div");
-        row.className = "day-row" + (!customTestUrl && dayNum === activeDayIndex ? " active" : "");
+        row.className = "day-row" + (dayNum === activeDayIndex ? " active" : "");
         row.innerHTML = `
           <span class="day-name">${item.day}</span>
           <span>${item.genre}</span>
         `;
         row.addEventListener("click", () => {
           tg?.HapticFeedback?.selectionChanged();
-          customTestUrl = "";
           activeDayIndex = dayNum;
           renderUI();
           startStream();
@@ -309,85 +253,9 @@
     }
 
     function updateMediaSession() {
-      const current = getActiveStream();
+      const current = SCHEDULE[activeDayIndex];
       if ("mediaSession" in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: current.genre,
           artist: current.station,
-          album: "24/7 Channel Radio"
-        });
-        navigator.mediaSession.setActionHandler("play", startStream);
-        navigator.mediaSession.setActionHandler("pause", stopStream);
-        navigator.mediaSession.setActionHandler("stop", stopStream);
-      }
-    }
-
-    function startStream() {
-      const current = getActiveStream();
-      if (!current.url.startsWith("https://")) {
-        statusText.textContent = "Ошибка: ссылка должна начинаться с https://";
-        playBtn.textContent = "PLAY";
-        isPlaying = false;
-        return;
-      }
-
-      statusText.textContent = "Подключение к потоку...";
-      playBtn.textContent = "...";
-
-      audio.pause();
-      audio.src = current.url;
-      audio.load();
-
-      audio.play()
-        .then(() => {
-          isPlaying = true;
-          playBtn.textContent = "STOP";
-          statusText.textContent = "Эфир идёт";
-          updateMediaSession();
-        })
-        .catch(() => {
-          isPlaying = false;
-          playBtn.textContent = "PLAY";
-          const code = audio.error ? ` (код ${audio.error.code})` : "";
-          statusText.textContent = `Поток недоступен${code}. Попробуйте другую ссылку`;
-        });
-    }
-
-    function stopStream() {
-      audio.pause();
-      audio.src = "";
-      audio.load();
-      isPlaying = false;
-      playBtn.textContent = "PLAY";
-      statusText.textContent = "Остановлено";
-    }
-
-    playBtn.addEventListener("click", () => {
-      tg?.HapticFeedback?.impactOccurred("medium");
-      if (isPlaying) {
-        stopStream();
-      } else {
-        startStream();
-      }
-    });
-
-    testPlayBtn.addEventListener("click", () => {
-      const val = testUrlInput.value.trim();
-      if (!val) return;
-      customTestUrl = val;
-      renderUI();
-      startStream();
-    });
-
-    audio.addEventListener("waiting", () => {
-      if (isPlaying) statusText.textContent = "Буферизация...";
-    });
-
-    audio.addEventListener("playing", () => {
-      statusText.textContent = "Эфир идёт";
-    });
-
-    renderUI();
-  </script>
-</body>
-</html>
+          album: "24
