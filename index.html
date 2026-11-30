@@ -130,11 +130,11 @@
     .controls {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
     }
 
     .play-btn {
-      min-width: 112px;
+      min-width: 82px;
       height: 40px;
       border: 1px solid var(--accent);
       background: var(--accent);
@@ -161,11 +161,87 @@
     }
 
     .status-readout {
+      flex: 1;
+      min-width: 0;
       font-family: var(--mono);
       font-size: 11px;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
       color: var(--muted);
-      line-height: 1.35;
+      line-height: 1.3;
+    }
+
+    /* Горизонтальный потенциометр-колесо */
+    .vol-unit {
+      width: 88px;
+      height: 40px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    .vol-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      line-height: 1;
+    }
+
+    .vol-val {
+      color: var(--text);
+    }
+
+    .vol-slot {
+      width: 100%;
+      height: 25px;
+      background: #060708;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 2px 3px;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85);
+      cursor: ew-resize;
+      touch-action: none;
+      position: relative;
+    }
+
+    .vol-wheel {
+      width: 100%;
+      height: 100%;
+      border-radius: 1px;
+      position: relative;
+      overflow: hidden;
+      background-image: repeating-linear-gradient(
+        90deg,
+        #16191f 0px,
+        #16191f 2px,
+        #444b59 3px,
+        #0f1115 4px
+      );
+      background-position-x: 0px;
+    }
+
+    .vol-wheel::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        rgba(5, 6, 8, 0.92) 0%,
+        rgba(255, 255, 255, 0.05) 22%,
+        rgba(255, 255, 255, 0.16) 50%,
+        rgba(255, 255, 255, 0.05) 78%,
+        rgba(5, 6, 8, 0.92) 100%
+      );
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.85);
+      pointer-events: none;
     }
 
     .schedule-header {
@@ -251,6 +327,16 @@
       <div class="controls">
         <button class="play-btn" id="playBtn">PLAY</button>
         <div class="status-readout" id="statusText">Ожидание запуска</div>
+
+        <div class="vol-unit" title="Громкость">
+          <div class="vol-header">
+            <span>VOLUME</span>
+            <span class="vol-val" id="volValue">85%</span>
+          </div>
+          <div class="vol-slot" id="volSlot">
+            <div class="vol-wheel" id="volWheel"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -333,9 +419,75 @@
     const signalBadge = document.getElementById("signalBadge");
     const signalText = document.getElementById("signalText");
 
+    const volSlot = document.getElementById("volSlot");
+    const volWheel = document.getElementById("volWheel");
+    const volValue = document.getElementById("volValue");
+
     const audio = new Audio();
     audio.preload = "none";
     let isPlaying = false;
+
+    // Инициализация громкости
+    const savedVol = parseFloat(localStorage.getItem("rf_volume"));
+    let currentVolume = !Number.isNaN(savedVol) ? Math.min(1, Math.max(0, savedVol)) : 0.85;
+    let wheelOffset = currentVolume * 140;
+    let lastHapticStep = Math.round(currentVolume * 10);
+
+    function applyVolume(vol, withHaptic = false) {
+      currentVolume = Math.min(1, Math.max(0, vol));
+      audio.volume = currentVolume;
+      audio.muted = currentVolume === 0;
+
+      const pct = Math.round(currentVolume * 100);
+      volValue.textContent = `${pct}%`;
+      volWheel.style.backgroundPositionX = `${wheelOffset}px`;
+      localStorage.setItem("rf_volume", currentVolume.toFixed(2));
+
+      if (withHaptic) {
+        const step = Math.round(currentVolume * 10);
+        if (step !== lastHapticStep) {
+          lastHapticStep = step;
+          tg?.HapticFeedback?.selectionChanged();
+        }
+      }
+    }
+
+    let isDraggingVol = false;
+    let lastPointerX = 0;
+
+    volSlot.addEventListener("pointerdown", (e) => {
+      isDraggingVol = true;
+      lastPointerX = e.clientX;
+      volSlot.setPointerCapture(e.pointerId);
+    });
+
+    volSlot.addEventListener("pointermove", (e) => {
+      if (!isDraggingVol) return;
+      const dx = e.clientX - lastPointerX;
+      lastPointerX = e.clientX;
+      wheelOffset += dx * 1.4;
+      applyVolume(currentVolume + dx / 110, true);
+    });
+
+    const endVolDrag = (e) => {
+      if (!isDraggingVol) return;
+      isDraggingVol = false;
+      if (volSlot.hasPointerCapture(e.pointerId)) {
+        volSlot.releasePointerCapture(e.pointerId);
+      }
+    };
+
+    volSlot.addEventListener("pointerup", endVolDrag);
+    volSlot.addEventListener("pointercancel", endVolDrag);
+
+    volSlot.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 || e.deltaX > 0 ? 0.05 : -0.05;
+      wheelOffset += delta * 140;
+      applyVolume(currentVolume + delta, true);
+    }, { passive: false });
+
+    applyVolume(currentVolume, false);
 
     function setLiveState(live) {
       if (live) {
@@ -397,17 +549,19 @@
     function startStream() {
       const current = SCHEDULE[activeDayIndex];
       if (!current.url.startsWith("https://")) {
-        statusText.textContent = "Ошибка протокола: требуется https://";
+        statusText.textContent = "Ошибка протокола: https://";
         setLiveState(false);
         isPlaying = false;
         return;
       }
 
-      statusText.textContent = "Подключение к потоку...";
+      statusText.textContent = "Подключение...";
       playBtn.textContent = "...";
 
       audio.pause();
       audio.src = current.url;
+      audio.volume = currentVolume;
+      audio.muted = currentVolume === 0;
       audio.load();
 
       audio.play()
@@ -420,7 +574,7 @@
         .catch(() => {
           isPlaying = false;
           setLiveState(false);
-          statusText.textContent = "Поток недоступен. Повторите попытку";
+          statusText.textContent = "Поток недоступен";
         });
     }
 
@@ -443,7 +597,7 @@
     });
 
     audio.addEventListener("waiting", () => {
-      if (isPlaying) statusText.textContent = "Буферизация потока...";
+      if (isPlaying) statusText.textContent = "Буферизация...";
     });
 
     audio.addEventListener("playing", () => {
