@@ -40,7 +40,7 @@
       border-radius: 20px;
       padding: 24px 20px;
       text-align: center;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
 
     .badge {
@@ -80,7 +80,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.12s ease, opacity 0.2s ease;
+      transition: transform 0.12s ease;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
     }
 
@@ -93,17 +93,19 @@
       font-size: 13px;
       color: var(--hint);
       min-height: 18px;
+      line-height: 1.4;
     }
 
-    .schedule {
+    .schedule, .tester-card {
       width: 100%;
       max-width: 420px;
       background: var(--secondary-bg);
       border-radius: 16px;
       padding: 14px 16px;
+      margin-bottom: 16px;
     }
 
-    .schedule-header {
+    .section-header {
       font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
@@ -120,7 +122,6 @@
       border-radius: 10px;
       font-size: 14px;
       cursor: pointer;
-      transition: background 0.15s ease;
     }
 
     .day-row:active {
@@ -136,6 +137,35 @@
     .day-name {
       opacity: 0.9;
     }
+
+    .tester-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tester-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .tester-btn {
+      background: var(--accent);
+      color: var(--accent-text);
+      border: none;
+      border-radius: 10px;
+      padding: 0 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -150,8 +180,16 @@
   </div>
 
   <div class="schedule">
-    <div class="schedule-header">Расписание эфира (можно нажать для выбора)</div>
+    <div class="section-header">Расписание эфира</div>
     <div id="scheduleList"></div>
+  </div>
+
+  <div class="tester-card">
+    <div class="section-header">Тест своей ссылки (строго https://)</div>
+    <div class="tester-row">
+      <input class="tester-input" id="testUrlInput" type="url" placeholder="https://..." />
+      <button class="tester-btn" id="testPlayBtn">Тест</button>
+    </div>
   </div>
 
   <script>
@@ -161,7 +199,7 @@
       tg.expand();
     }
 
-    // Вставляйте сюда проверенные прямые ссылки, начинающиеся строго с https://
+    // Замените url на проверенные ссылки, начинающиеся строго с https://
     const SCHEDULE = {
       1: {
         day: "Понедельник",
@@ -210,6 +248,7 @@
     const DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
     const todayIndex = new Date().getDay();
     let activeDayIndex = todayIndex;
+    let customTestUrl = "";
 
     const genreTitle = document.getElementById("genreTitle");
     const stationName = document.getElementById("stationName");
@@ -217,29 +256,50 @@
     const playBtn = document.getElementById("playBtn");
     const statusText = document.getElementById("statusText");
     const scheduleList = document.getElementById("scheduleList");
+    const testUrlInput = document.getElementById("testUrlInput");
+    const testPlayBtn = document.getElementById("testPlayBtn");
 
     const audio = new Audio();
     audio.preload = "none";
     let isPlaying = false;
 
+    function getActiveStream() {
+      if (customTestUrl) {
+        return {
+          day: "Тестовый эфир",
+          genre: "Проверка потока",
+          station: customTestUrl,
+          url: customTestUrl
+        };
+      }
+      return SCHEDULE[activeDayIndex];
+    }
+
     function renderUI() {
-      const currentStream = SCHEDULE[activeDayIndex];
-      const suffix = activeDayIndex === todayIndex ? " • Сегодня" : "";
-      todayBadge.textContent = `${currentStream.day}${suffix}`;
-      genreTitle.textContent = currentStream.genre;
-      stationName.textContent = currentStream.station;
+      const current = getActiveStream();
+      if (customTestUrl) {
+        todayBadge.textContent = "ТЕСТОВЫЙ ПОТОК";
+        genreTitle.textContent = current.genre;
+        stationName.textContent = current.url;
+      } else {
+        const suffix = activeDayIndex === todayIndex ? " • Сегодня" : "";
+        todayBadge.textContent = `${current.day}${suffix}`;
+        genreTitle.textContent = current.genre;
+        stationName.textContent = current.station;
+      }
 
       scheduleList.innerHTML = "";
       DISPLAY_ORDER.forEach((dayNum) => {
         const item = SCHEDULE[dayNum];
         const row = document.createElement("div");
-        row.className = "day-row" + (dayNum === activeDayIndex ? " active" : "");
+        row.className = "day-row" + (!customTestUrl && dayNum === activeDayIndex ? " active" : "");
         row.innerHTML = `
           <span class="day-name">${item.day}</span>
           <span>${item.genre}</span>
         `;
         row.addEventListener("click", () => {
           tg?.HapticFeedback?.selectionChanged();
+          customTestUrl = "";
           activeDayIndex = dayNum;
           renderUI();
           startStream();
@@ -249,11 +309,11 @@
     }
 
     function updateMediaSession() {
-      const currentStream = SCHEDULE[activeDayIndex];
+      const current = getActiveStream();
       if ("mediaSession" in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
-          title: currentStream.genre,
-          artist: currentStream.station,
+          title: current.genre,
+          artist: current.station,
           album: "24/7 Channel Radio"
         });
         navigator.mediaSession.setActionHandler("play", startStream);
@@ -263,12 +323,19 @@
     }
 
     function startStream() {
-      const currentStream = SCHEDULE[activeDayIndex];
+      const current = getActiveStream();
+      if (!current.url.startsWith("https://")) {
+        statusText.textContent = "Ошибка: ссылка должна начинаться с https://";
+        playBtn.textContent = "PLAY";
+        isPlaying = false;
+        return;
+      }
+
       statusText.textContent = "Подключение к потоку...";
       playBtn.textContent = "...";
 
       audio.pause();
-      audio.src = currentStream.url;
+      audio.src = current.url;
       audio.load();
 
       audio.play()
@@ -282,7 +349,7 @@
           isPlaying = false;
           playBtn.textContent = "PLAY";
           const code = audio.error ? ` (код ${audio.error.code})` : "";
-          statusText.textContent = `Поток недоступен${code}. Замените ссылку на другую`;
+          statusText.textContent = `Поток недоступен${code}. Попробуйте другую ссылку`;
         });
     }
 
@@ -302,6 +369,14 @@
       } else {
         startStream();
       }
+    });
+
+    testPlayBtn.addEventListener("click", () => {
+      const val = testUrlInput.value.trim();
+      if (!val) return;
+      customTestUrl = val;
+      renderUI();
+      startStream();
     });
 
     audio.addEventListener("waiting", () => {
