@@ -155,10 +155,6 @@
   </div>
 
   <script>
-    // =====================================================================
-    // НАСТРОЙКИ РАСПИСАНИЯ (МЕНЯТЬ ТОЛЬКО ЗДЕСЬ)
-    // Замени ВСТАВЬ_СЮДА_HTTPS_ССЫЛКУ на рабочие ссылки (строго с https://)
-    // =====================================================================
     const SCHEDULE = {
       1: {
         day: "Понедельник",
@@ -203,7 +199,6 @@
         url: "https://radio.stereoscenic.com/asp-h"
       }
     };
-    // =====================================================================
 
     const tg = window.Telegram?.WebApp;
     if (tg) {
@@ -258,4 +253,71 @@
         navigator.mediaSession.metadata = new MediaMetadata({
           title: current.genre,
           artist: current.station,
-          album: "24
+          album: "24/7 Channel Radio"
+        });
+        navigator.mediaSession.setActionHandler("play", startStream);
+        navigator.mediaSession.setActionHandler("pause", stopStream);
+        navigator.mediaSession.setActionHandler("stop", stopStream);
+      }
+    }
+
+    function startStream() {
+      const current = SCHEDULE[activeDayIndex];
+      if (!current.url.startsWith("https://")) {
+        statusText.textContent = "Ошибка: нужна ссылка с https://";
+        playBtn.textContent = "PLAY";
+        isPlaying = false;
+        return;
+      }
+
+      statusText.textContent = "Подключение к потоку...";
+      playBtn.textContent = "...";
+
+      audio.pause();
+      audio.src = current.url;
+      audio.load();
+
+      audio.play()
+        .then(() => {
+          isPlaying = true;
+          playBtn.textContent = "STOP";
+          statusText.textContent = "Эфир идёт";
+          updateMediaSession();
+        })
+        .catch(() => {
+          isPlaying = false;
+          playBtn.textContent = "PLAY";
+          statusText.textContent = "Поток временно недоступен. Попробуйте ещё раз";
+        });
+    }
+
+    function stopStream() {
+      audio.pause();
+      audio.src = "";
+      audio.load();
+      isPlaying = false;
+      playBtn.textContent = "PLAY";
+      statusText.textContent = "Остановлено";
+    }
+
+    playBtn.addEventListener("click", () => {
+      tg?.HapticFeedback?.impactOccurred("medium");
+      if (isPlaying) {
+        stopStream();
+      } else {
+        startStream();
+      }
+    });
+
+    audio.addEventListener("waiting", () => {
+      if (isPlaying) statusText.textContent = "Буферизация...";
+    });
+
+    audio.addEventListener("playing", () => {
+      statusText.textContent = "Эфир идёт";
+    });
+
+    renderUI();
+  </script>
+</body>
+</html>
