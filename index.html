@@ -54,6 +54,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 9px 14px;
       border-bottom: 1px solid var(--border);
       font-family: var(--mono);
@@ -61,6 +62,30 @@
       letter-spacing: 0.08em;
       color: var(--muted);
       text-transform: uppercase;
+    }
+
+    /* Компактный визуальный эквалайзер в верхней строке */
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 11px;
+      padding: 0 2px;
+    }
+
+    .eq-bars span {
+      display: block;
+      width: 2px;
+      height: 2px;
+      background: var(--muted);
+      border-radius: 0.5px;
+      transition: height 0.13s ease, background-color 0.3s ease, opacity 0.3s ease;
+      opacity: 0.45;
+    }
+
+    .eq-bars.active span {
+      background: var(--live-dot);
+      opacity: 0.95;
     }
 
     .signal {
@@ -407,6 +432,14 @@
   <div class="frame">
     <div class="topbar">
       <span>RADIOFLOW // 24-7</span>
+      <div class="eq-bars" id="eqBars" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
       <span class="signal" id="signalBadge">
         <span class="dot"></span>
         <span id="signalText">STANDBY</span>
@@ -506,7 +539,7 @@
       5: {
         code: "CH-05",
         day: "Пятница",
-        genre: "D'n'B",
+        genre: "DNB",
         station: "Поток 5",
         fallbackTrack: "TechnoLovers.FM — Drum & Bass Session",
         url: "https://stream.technolovers.fm/drummnbass?ref=radiobrowser"
@@ -514,7 +547,7 @@
       6: {
         code: "CH-06",
         day: "Суббота",
-        genre: "Jazz & Co",
+        genre: "Jazz",
         station: "Поток 6",
         fallbackTrack: "MediaCP EU — Classic & Instrumental Jazz",
         url: "https://mpc1.mediacp.eu:8356/stream"
@@ -550,6 +583,8 @@
     const scheduleList = document.getElementById("scheduleList");
     const signalBadge = document.getElementById("signalBadge");
     const signalText = document.getElementById("signalText");
+    const eqBarsContainer = document.getElementById("eqBars");
+    const eqBarSpans = Array.from(eqBarsContainer.querySelectorAll("span"));
 
     const marqueeViewport = document.getElementById("marqueeViewport");
     const trackTextEl = document.getElementById("trackText");
@@ -565,6 +600,42 @@
     let isPlaying = false;
     let currentTrackString = "";
     let metaTimer = null;
+    let eqTimer = null;
+
+    // Визуальный эквалайзер
+    const BAND_WEIGHTS = [0.75, 1.0, 0.9, 0.95, 0.8, 0.65];
+
+    function updateEqualizerFrame() {
+      if (!isPlaying || currentVolume === 0) {
+        eqBarsContainer.classList.remove("active");
+        eqBarSpans.forEach(bar => {
+          bar.style.height = "2px";
+        });
+        return;
+      }
+
+      eqBarsContainer.classList.add("active");
+      const levelFactor = 0.35 + currentVolume * 0.65;
+      eqBarSpans.forEach((bar, idx) => {
+        const energy = 0.25 + Math.random() * 0.75;
+        const h = Math.max(2, Math.round(2 + 9 * energy * BAND_WEIGHTS[idx] * levelFactor));
+        bar.style.height = `${h}px`;
+      });
+    }
+
+    function startEqualizer() {
+      clearInterval(eqTimer);
+      updateEqualizerFrame();
+      eqTimer = setInterval(updateEqualizerFrame, 140);
+    }
+
+    function stopEqualizer() {
+      clearInterval(eqTimer);
+      eqBarsContainer.classList.remove("active");
+      eqBarSpans.forEach(bar => {
+        bar.style.height = "2px";
+      });
+    }
 
     // Управление бегущей строкой трека
     function updateTrackMarquee(text) {
@@ -590,7 +661,7 @@
       if (currentTrackString) updateTrackMarquee(currentTrackString);
     });
 
-    // Попытка опроса Icecast status-json.xsl (если разрешено CORS)
+    // Попытка опроса Icecast status-json.xsl
     async function pollStreamMetadata() {
       const current = SCHEDULE[activeDayIndex];
       try {
@@ -616,7 +687,7 @@
           }
         }
       } catch (_) {
-        // Сервер не отдает кросс-доменный JSON — оставляем идентификатор потока
+        // Ограничение CORS сервера станции — используется резервная строка
       }
       if (!currentTrackString || currentTrackString === "Ожидание данных потока") {
         updateTrackMarquee(current.fallbackTrack);
@@ -668,6 +739,10 @@
       volValue.textContent = `${pct}%`;
       volWheel.style.backgroundPositionX = `${wheelOffset}px`;
       localStorage.setItem("rf_volume", currentVolume.toFixed(2));
+
+      if (isPlaying) {
+        updateEqualizerFrame();
+      }
 
       if (withHaptic) {
         const step = Math.round(currentVolume * 10);
@@ -721,11 +796,13 @@
         signalText.textContent = "LIVE";
         playBtn.classList.add("playing");
         playBtn.textContent = "STOP";
+        startEqualizer();
       } else {
         signalBadge.classList.remove("live");
         signalText.textContent = "STANDBY";
         playBtn.classList.remove("playing");
         playBtn.textContent = "PLAY";
+        stopEqualizer();
       }
     }
 
@@ -932,7 +1009,6 @@
         scoreEl.textContent = `PTS ${String(score).padStart(3, "0")}`;
       }
 
-      // Подсчет доступного пространства из точки (защита от тупиков)
       function countReachable(startX, startY, blockedSet, maxCap = 60) {
         const visited = new Set([keyOf(startX, startY)]);
         const queue = [{ x: startX, y: startY }];
@@ -959,7 +1035,6 @@
         return count;
       }
 
-      // Поиск кратчайшего пути BFS
       function findNextDirection() {
         const head = snake[0];
         const blocked = new Set();
@@ -1006,7 +1081,6 @@
           }
         }
 
-        // Резервный маневр: выбор направления с максимальным свободным пространством
         let bestDir = null;
         let maxSpace = -1;
         for (const d of dirs) {
@@ -1073,7 +1147,6 @@
         ctx.fillStyle = COLOR_BG;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // Фоновая матрица пикселей LCD
         ctx.fillStyle = COLOR_DIM;
         for (let x = 0; x < COLS; x++) {
           for (let y = 0; y < ROWS; y++) {
@@ -1081,7 +1154,6 @@
           }
         }
 
-        // Препятствия (двойной контур как в Nokia 3310)
         ctx.fillStyle = COLOR_PIXEL;
         for (const obs of obstacles) {
           const px = obs.x * CELL;
@@ -1093,7 +1165,6 @@
           ctx.fillRect(px + 4, py + 4, CELL - 8, CELL - 8);
         }
 
-        // Награда (крестообразный пиксельный паттерн Nokia 3310)
         const fx = food.x * CELL;
         const fy = food.y * CELL;
         ctx.fillStyle = COLOR_PIXEL;
@@ -1108,7 +1179,6 @@
           ctx.fillRect(fx + 6, fy + 4, 3, 2);
         }
 
-        // Тело змейки (мигание при перезапуске)
         if (blinkFrames % 2 === 0) {
           for (let i = 0; i < snake.length; i++) {
             const seg = snake[i];
