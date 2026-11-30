@@ -1,0 +1,50 @@
+name: Daily Radio Post
+
+on:
+  schedule:
+    # 09:00 UTC = 12:00 по Москве (МСК)
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+jobs:
+  post-to-channel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send daily genre post
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
+          BOT_USERNAME: "@RadioFlou_bot"
+        run: |
+          DAY=$(TZ='Europe/Moscow' date +%u)
+          CLEAN_BOT=$(echo "$BOT_USERNAME" | tr -d '@ ')
+          CLEAN_CHAT=$(echo "$CHANNEL_ID" | tr -d ' ')
+
+          case $DAY in
+            1) TEXT="Сегодня понедельник, а значит в эфире весь день — Techno" ;;
+            2) TEXT="Сегодня вторник, а значит в эфире весь день — Industrial" ;;
+            3) TEXT="Сегодня среда, а значит в эфире весь день — Experimental" ;;
+            4) TEXT="Сегодня четверг, а значит в эфире весь день — Metal" ;;
+            5) TEXT="Сегодня пятница, а значит в эфире весь день — DNB" ;;
+            6) TEXT="Сегодня суббота, а значит в эфире весь день — Jazz" ;;
+            7) TEXT="Сегодня воскресенье, а значит в эфире весь день — Ambient" ;;
+          esac
+
+          PAYLOAD=$(jq -n \
+            --arg chat_id "$CLEAN_CHAT" \
+            --arg text "$TEXT" \
+            --arg url "https://t.me/${CLEAN_BOT}?startapp" \
+            '{
+              chat_id: $chat_id,
+              text: $text,
+              reply_markup: {
+                inline_keyboard: [[
+                  { text: "▶️ Слушать эфир", url: $url }
+                ]]
+              }
+            }')
+
+          curl -f -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD"
+            
